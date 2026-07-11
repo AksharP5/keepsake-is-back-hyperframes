@@ -1,14 +1,8 @@
 # Keepsake Is Back — HyperFrames
 
-<p align="center">
-  <a href="./keepsake-is-back.mp4">
-    <strong>▶ Watch the rendered video</strong>
-  </a>
-</p>
-
-<video controls width="720" src="./keepsake-is-back.mp4"></video>
-
-[Download / watch the MP4](./keepsake-is-back.mp4)
+<video controls autoplay loop muted playsinline width="100%">
+  <source src="https://raw.githubusercontent.com/AksharP5/keepsake-is-back-hyperframes/main/keepsake-is-back.mp4" type="video/mp4">
+</video>
 
 A standalone HyperFrames recreation of the Anthropic **Fable 5** announcement video, adapted to spell **KEEPSAKE**.
 
