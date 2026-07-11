@@ -1,0 +1,10 @@
+node_modules/
+.DS_Store
+*.mp4
+!keepsake-is-back.mp4
+snapshots/
+debug-original/
+*.log
+.env
+.env.*
+!.env.example

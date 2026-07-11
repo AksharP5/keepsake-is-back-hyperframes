@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en" data-resolution="square">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1080" />
+    <title>Keepsake is back — HyperFrames</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <script src="assets/fableData.js"></script>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; width: 1080px; height: 1080px; overflow: hidden; background: #161311; }
+      #root { position: relative; width: 1080px; height: 1080px; overflow: hidden; background: #161311; }
+      .clip { position: absolute; inset: 0; }
+      #stage { width: 1080px; height: 1080px; display: block; image-rendering: pixelated; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="13.166667" data-fps="24" data-width="1080" data-height="1080">
+      <canvas id="stage" class="clip" data-start="0" data-duration="13.166667" data-track-index="1" width="1080" height="1080"></canvas>
+      <audio id="source-audio" src="assets/keepsake-audio-clicks-fixed.m4a" data-start="0" data-duration="13.166667" data-track-index="2" data-volume="1"></audio>
+    </div>
+
+    <script>
+      const {CELL, SPRITES, PIG, LIT, BIRD_CELL, BIRD_SPRITES, BIRD} = window.FABLE_DATA;
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+
+      const BG = '#161311';
+      const DOT = '#a8a49e';
+      const PIG_LIGHT = '#ce745f';
+      const PIG_DARK = '#b4634f';
+      const PINK = '#e0526a';
+      const TILE = '#222120';
+      const CREAM = '#fdf5da';
+      const AMBER = '#e8a33d';
+
+      const rnd = (x, y) => {
+        let n = x * 374761393 + y * 668265263;
+        n = (n ^ (n >> 13)) * 1274126177;
+        return ((n ^ (n >> 16)) >>> 0) / 4294967295;
+      };
+
+      const GLYPHS = {
+        K: ['10001','10010','10100','11000','11100','10010','10001','10001','10001'],
+        E: ['11111','11000','10000','10000','11110','11000','10000','11000','11111'],
+        P: ['11110','11011','10001','10001','11110','10000','10000','10000','10000'],
+        S: ['01111','11000','10000','10000','01110','00011','00001','11011','11110'],
+        A: ['01110','11011','11001','11001','11111','11001','11001','11001','11001'],
+        F: ['11111','11000','10000','10000','11110','11000','10000','10000','10000'],
+        B: ['11110','11011','10001','10001','11110','11011','10001','11011','11110'],
+        L: ['10000','10000','10000','10000','10000','10000','10000','11000','11111'],
+        '5': ['11111','11000','10000','10000','11110','00011','00001','11011','01110'],
+      };
+      const DOTFONT = {
+        N: ['10001','11001','10101','10011','10001','10001','10001'],
+        O: ['01110','10001','10001','10001','10001','10001','01110'],
+        W: ['10001','10001','10001','10101','10101','10101','01010'],
+        S: ['01111','10000','10000','01110','00001','00001','11110'],
+        H: ['10001','10001','10001','11111','10001','10001','10001'],
+        I: ['11111','00100','00100','00100','00100','00100','11111'],
+        G: ['01110','10001','10000','10111','10001','10001','01110'],
+        ' ': ['00000','00000','00000','00000','00000','00000','00000'],
+      };
+
+      function sdRoundRect(px, py, x, y, w, h, r) {
+        const cx = x + w / 2, cy = y + h / 2;
+        const qx = Math.abs(px - cx) - (w / 2 - r);
+        const qy = Math.abs(py - cy) - (h / 2 - r);
+        const ox = Math.max(qx, 0), oy = Math.max(qy, 0);
+        return Math.hypot(ox, oy) + Math.min(Math.max(qx, qy), 0) - r;
+      }
+      function roundRectDots(x, y, w, h, r, band, spacing, seed) {
+        const dots = [];
+        for (let gy = y - band - 8; gy < y + h + band + 8; gy += spacing) {
+          for (let gx = x - band - 8; gx < x + w + band + 8; gx += spacing) {
+            const d = Math.abs(sdRoundRect(gx, gy, x, y, w, h, r));
+            if (d > band) continue;
+            const density = 1 - d / band;
+            const rn = rnd(Math.round(gx) + seed, Math.round(gy));
+            if (rn > density * 1.25) continue;
+            dots.push({x: gx, y: gy, o: 0.25 + 0.75 * density, r: 1.8});
+          }
+        }
+        return dots;
+      }
+      function lineDots(x1, y1, x2, y2, spacing, width, opacity, seed) {
+        const dots = [];
+        const len = Math.hypot(x2 - x1, y2 - y1);
+        const nx = -(y2 - y1) / len, ny = (x2 - x1) / len;
+        const rows = Math.max(1, Math.round(width / spacing));
+        for (let i = 0; i <= len / spacing; i++) {
+          const t = (i * spacing) / len;
+          const bx = x1 + (x2 - x1) * t, by = y1 + (y2 - y1) * t;
+          for (let rIdx = 0; rIdx < rows; rIdx++) {
+            const off = (rIdx - (rows - 1) / 2) * spacing;
+            const rn = rnd(Math.round(bx * 3) + seed + rIdx * 97, Math.round(by * 3));
+            if (rn > 0.85) continue;
+            dots.push({x: bx + nx * off + (rn - 0.5) * 2, y: by + ny * off + (rn - 0.5) * 2, o: opacity * (0.5 + 0.5 * rn), r: 1.7});
+          }
+        }
+        return dots;
+      }
+      const SIGN = {x: 250, y: 165, w: 545, h: 235, r: 42};
+      const PILL = {x: 322, y: 100, w: 392, h: 92, r: 34};
+      const LADDER = { topL: [428, 505], topR: [592, 505], botL: [305, 985], botR: [512, 985] };
+      const signDots = roundRectDots(SIGN.x, SIGN.y, SIGN.w, SIGN.h, SIGN.r, 42, 7, 1);
+      const pillDots = roundRectDots(PILL.x, PILL.y, PILL.w, PILL.h, PILL.r, 26, 6, 2);
+      function ladderDots(dx, skew, op, seed) {
+        const [tlx,tly]=LADDER.topL, [trx,try_]=LADDER.topR, [blx,bly]=LADDER.botL, [brx,bry]=LADDER.botR;
+        const d=[];
+        d.push(...lineDots(tlx+dx,tly,blx+dx+skew,bly,6,12,op,seed));
+        d.push(...lineDots(trx+dx,try_,brx+dx+skew,bry,6,12,op,seed+7));
+        d.push(...lineDots(tlx+dx,tly,trx+dx,try_,6,10,op,seed+13));
+        for (const t of [0.18,0.42,0.66,0.88]) {
+          const lx=tlx+(blx-tlx)*t+dx+skew*t, rx=trx+(brx-trx)*t+dx+skew*t, yy=tly+(bly-tly)*t;
+          d.push(...lineDots(lx,yy,rx,yy,6,10,op*0.9,seed+17+t*100));
+        }
+        return d;
+      }
+      const ladderFront = ladderDots(0, 0, 0.75, 3);
+      const ladderShadow = ladderDots(90, 190, 0.3, 4);
+      const rayDots = (() => { const d=[]; for (const [y0,y1] of [[198,252],[332,388]]) for (let y=y0;y<=y1;y+=8) d.push(...lineDots(845,y,1085,y,8,1,0.45,y)); return d; })();
+
+      const WORD = 'KEEPSAKE';
+      const GLYPH_PX = 7.7;
+      const GLYPH_Y = 250;
+      const TILE_PAD = 6;
+      const TILE_Y = GLYPH_Y - 12;
+      const TILE_H = 9 * GLYPH_PX + 24;
+      const LETTERS = WORD.split('').map((ch, i) => ({ ch, x: 296 + i * 58, at: 58 + i * 14 }));
+      const FINAL = { at: LETTERS[LETTERS.length - 1].at, knockAt: 180, fixAt: 198 };
+
+      function drawDots(dots, color, opacity=1) {
+        ctx.fillStyle = color;
+        for (const d of dots) { ctx.globalAlpha = d.o * opacity; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI*2); ctx.fill(); }
+        ctx.globalAlpha = 1;
+      }
+      function roundRectPath(x,y,w,h,r) {
+        ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+      }
+      function drawGlyph(ch, x, y, px, color) {
+        ctx.fillStyle = color;
+        const g = GLYPHS[ch] || [];
+        for (let ry=0; ry<g.length; ry++) for (let rx=0; rx<g[ry].length; rx++) if (g[ry][rx] === '1') ctx.fillRect(x + rx*px, y + ry*px, px+0.4, px+0.4);
+      }
+      function drawDotText(text, x, y, px, color) {
+        ctx.fillStyle = color; let cx=0;
+        for (const ch of text) {
+          const g = DOTFONT[ch] || DOTFONT[' '];
+          for (let ry=0; ry<g.length; ry++) for (let rx=0; rx<g[ry].length; rx++) if (g[ry][rx] === '1') { ctx.beginPath(); ctx.arc(x+(cx+rx)*px, y+ry*px, px*0.36, 0, Math.PI*2); ctx.fill(); }
+          cx += 6;
+        }
+      }
+      function drawTile(ch, x, scaleY, rotate=0, dy=0, bgOpacity=1) {
+        const w = 5 * GLYPH_PX + TILE_PAD * 2;
+        const cx = x - TILE_PAD + w / 2, cy = TILE_Y + TILE_H / 2;
+        ctx.save();
+        ctx.translate(0, dy); ctx.translate(cx, cy); ctx.rotate(rotate * Math.PI/180); ctx.scale(1, scaleY); ctx.translate(-cx, -cy);
+        ctx.globalAlpha = bgOpacity; ctx.fillStyle = TILE; roundRectPath(x - TILE_PAD, TILE_Y, w, TILE_H, 3); ctx.fill(); ctx.globalAlpha = 1;
+        drawGlyph(ch, x, GLYPH_Y, GLYPH_PX, PINK);
+        ctx.restore();
+      }
+      const SOURCE_LETTER_MOTIONS = [
+        { at: 58, x: 312 },
+        { at: 74, x: 376 },
+        { at: 94, x: 442 },
+        { at: 114, x: 506 },
+        { at: 134, x: 570 },
+        { at: 134, x: 570 },
+        { at: 156, x: 670 },
+        { at: 156, x: 670 },
+      ];
+      function pigPlacementFrame(f) {
+        let active = -1;
+        for (let i = 0; i < LETTERS.length; i++) {
+          if (f >= LETTERS[i].at - 8 && f <= LETTERS[i].at + 7) active = i;
+        }
+        if (active < 0) return null;
+        const letter = LETTERS[active];
+        const source = SOURCE_LETTER_MOTIONS[active];
+        const srcFrame = Math.max(0, Math.min(315, Math.round(source.at + (f - letter.at))));
+        const pigFrame = PIG[srcFrame];
+        if (!pigFrame) return null;
+        return { frame: pigFrame, dx: letter.x - source.x };
+      }
+      function drawSprite(sprite, cell, x, y, palette) {
+        for (let ry=0; ry<sprite.length; ry++) {
+          const row = sprite[ry];
+          for (let rx=0; rx<row.length; rx++) {
+            const c = row[rx]; if (c === '.') continue;
+            const p = palette(c); if (!p) continue;
+            ctx.globalAlpha = p.a ?? 1; ctx.fillStyle = p.fill; ctx.fillRect(x + rx*cell, y + ry*cell, cell+0.4, cell+0.4);
+          }
+        }
+        ctx.globalAlpha = 1;
+      }
+      function interp(f, a, b, va, vb) { const t = Math.max(0, Math.min(1, (f-a)/(b-a))); return va + (vb-va)*t; }
+
+      const state = { frame: 0 };
+      function draw() {
+        const f = Math.max(0, Math.min(315, Math.round(state.frame)));
+        const lit = LIT[Math.min(f, LIT.length - 1)] || 0;
+        ctx.clearRect(0,0,1080,1080); ctx.fillStyle = BG; ctx.fillRect(0,0,1080,1080);
+        drawDots(rayDots, DOT, 0.7);
+        drawDots(ladderShadow, DOT);
+        drawDots(ladderFront, DOT);
+        drawDots(signDots, lit > 0.5 ? CREAM : DOT, lit > 0.5 ? 0.9 : 0.55);
+        drawDots(pillDots, DOT, 0.8);
+        if (lit > 0) {
+          ctx.save(); ctx.globalAlpha = lit; ctx.filter = 'blur(24px)'; ctx.fillStyle = CREAM; roundRectPath(SIGN.x+8, SIGN.y+8, SIGN.w-16, SIGN.h-16, SIGN.r); ctx.fill(); ctx.restore();
+          ctx.save(); ctx.globalAlpha = lit; ctx.fillStyle = CREAM; roundRectPath(SIGN.x+8, SIGN.y+8, SIGN.w-16, SIGN.h-16, SIGN.r); ctx.fill(); ctx.restore();
+        }
+        ctx.fillStyle = lit > 0.5 ? '#1c1a17' : BG; roundRectPath(PILL.x+4, PILL.y+4, PILL.w-8, PILL.h-8, PILL.r); ctx.fill();
+        drawDotText('NOW SHOWING', PILL.x + 20, PILL.y + 26, 5.4, lit > 0.5 ? AMBER : '#d8d4cc');
+        LETTERS.forEach((l, i) => {
+          const s = interp(f, l.at, l.at + 4, 0, 1);
+          if (s <= 0) return;
+          let rot = 0, dy = 0;
+          if (i === LETTERS.length - 1) {
+            const knock = interp(f, FINAL.knockAt, FINAL.knockAt + 6, 0, 1);
+            const fix = interp(f, FINAL.fixAt, FINAL.fixAt + 6, 0, 1);
+            rot = 10 * knock * (1 - fix); dy = 12 * knock * (1 - fix);
+          }
+          drawTile(l.ch, l.x, s, rot, dy, 1 - lit);
+        });
+        if (BIRD[f]) {
+          const [si,cx,cy] = BIRD[f];
+          drawSprite(BIRD_SPRITES[si], BIRD_CELL, cx*BIRD_CELL, cy*BIRD_CELL, c => ({fill: DOT, a: c === '1' ? 0.3 : c === '2' ? 0.6 : 0.95}));
+        }
+        const placementPig = pigPlacementFrame(f);
+        const pigFrame = placementPig ? placementPig.frame : PIG[Math.min(f, PIG.length - 1)];
+        if (pigFrame) {
+          const [si,cx,cy] = pigFrame;
+          const dx = placementPig ? placementPig.dx : 0;
+          drawSprite(SPRITES[si], CELL, cx*CELL + dx, cy*CELL, c => ({fill: c === 'K' ? '#1a1512' : c === 'd' ? PIG_DARK : PIG_LIGHT}));
+        }
+      }
+      draw();
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true, onUpdate: draw });
+      tl.to(state, { frame: 315, duration: 13.166667, ease: 'none', snap: { frame: 1 }, onUpdate: draw }, 0);
+      window.__timelines['main'] = tl;
+    </script>
+  </body>
+</html>

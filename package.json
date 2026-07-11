@@ -1,0 +1,17 @@
+{
+  "name": "keepsake-is-back-hyperframes",
+  "version": "1.0.0",
+  "description": "Standalone HyperFrames recreation of the Anthropic Fable 5 announcement adapted to Keepsake.",
+  "private": false,
+  "type": "module",
+  "scripts": {
+    "preview": "npx --yes hyperframes@0.7.36 preview",
+    "check": "npx --yes hyperframes@0.7.36 lint && npx --yes hyperframes@0.7.36 validate && npx --yes hyperframes@0.7.36 inspect",
+    "snapshot": "npx --yes hyperframes@0.7.36 snapshot --frames 9",
+    "render": "npx --yes hyperframes@0.7.36 render --fps 24 --quality high --output keepsake-is-back-hf-24fps.mp4",
+    "render:exact": "npm run render && ffmpeg -y -i keepsake-is-back-hf-24fps.mp4 -vf \"select='lt(n,316)',setpts=N/(24*TB)\" -af \"atrim=duration=13.166667,asetpts=N/SR/TB\" -r 24 -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k keepsake-is-back-hf-exact-hq.mp4"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
